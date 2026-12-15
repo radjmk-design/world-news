@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ලෝක පුවත්</title>
+<style>
+:root{--bg:#f6f4f1;--card:#fff;--text:#1d1b1a;--muted:#6b6560;--accent:#b3261e;--line:#e4dfd9;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#151413;--card:#201f1d;--text:#f0ece8;--muted:#a39d96;--accent:#ff8a80;--line:#34312e;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans Sinhala",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+header{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);z-index:5}
+.top{display:flex;align-items:center;gap:8px;padding:10px 14px;max-width:760px;margin:0 auto}
+h1{font-size:1.15rem;margin:0;flex:1}
+h1 span{color:var(--accent)}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:6px 12px;font:inherit;font-size:.85rem}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:0 14px 10px;max-width:760px;margin:0 auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:6px 14px;font:inherit;font-size:.9rem}
+.tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
+main{max-width:760px;margin:0 auto;padding:14px}
+.card{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;color:inherit;text-decoration:none}
+.card h2{font-size:1rem;margin:0 0 6px}
+.card p{margin:0 0 8px;color:var(--muted);font-size:.9rem}
+.meta{font-size:.78rem;color:var(--muted)}
+.msg{text-align:center;color:var(--muted);padding:40px 10px}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>📰 ලෝක <span>පුවත්</span></h1><button class="btn" id="refresh">↻ අලුත් කරන්න</button></div>
+  <div class="tabs" id="tabs"></div>
+</header>
+<main><div id="list"></div></main>
+<script>
+const G="https://news.google.com/rss/search?hl=en-LK&gl=LK&ceid=LK:en&q=";
+const B="https://feeds.bbci.co.uk/";
+const TABS=[
+ ["ප්‍රධාන පුවත්",B+"news/rss.xml"],
+ ["ලෝකය",B+"news/world/rss.xml"],
+ ["ශ්‍රී ලංකා",G+"Sri+Lanka"],
+ ["ආසියාව",B+"news/world/asia/rss.xml"],
+ ["ව්‍යාපාර",B+"news/business/rss.xml"],
+ ["ක්‍රීඩා",B+"sport/rss.xml"],
+ ["තාක්ෂණය",B+"news/technology/rss.xml"],
+ ["Al Jazeera","https://www.aljazeera.com/xml/rss/all.xml"]
+];
+let cur=0,tok=0;
+const $=id=>document.getElementById(id);
+function tabs(){const t=$("tabs");t.textContent="";TABS.forEach((x,i)=>{const b=document.createElement("button");b.className="tab"+(i===cur?" on":"");b.textContent=x[0];b.onclick=()=>{cur=i;tabs();load()};t.appendChild(b)})}
+function msg(s){const d=document.createElement("div");d.className="msg";d.textContent=s;$("list").textContent="";$("list").appendChild(d)}
+function clean(h){const d=new DOMParser().parseFromString(h||"","text/html");return (d.body.textContent||"").trim()}
+function ago(s){const t=Date.parse(s);if(!t)return "";const m=Math.round((Date.now()-t)/60000);if(m<60)return m+" මිනි. කට පෙර";const h=Math.round(m/60);return h<24?"පැය "+h+" කට පෙර":Math.round(h/24)+" දින කට පෙර"}
+async function load(){
+ const my=++tok;msg("පුවත් ලබාගනිමින්...");
+ try{
+  const r=await fetch(TABS[cur][1]);
+  const txt=await r.text();
+  if(my!==tok)return;
+  const x=new DOMParser().parseFromString(txt,"text/xml");
+  const items=[...x.querySelectorAll("item")].slice(0,25);
+  if(!items.length){msg("පුවත් හමු වුණේ නැහැ.");return}
+  const L=$("list");L.textContent="";
+  items.forEach(it=>{
+   const g=n=>{const e=it.querySelector(n);return e?e.textContent:""};
+   const a=document.createElement("a");a.className="card";
+   const link=g("link").trim();
+   if(link.indexOf("https://")===0){a.href=link;a.target="_blank";a.rel="noopener"}
+   const h=document.createElement("h2");h.textContent=clean(g("title"));a.appendChild(h);
+   let d=clean(g("description"));
+   if(d&&d!==h.textContent){const p=document.createElement("p");p.textContent=d.slice(0,180);a.appendChild(p)}
+   const m=document.createElement("div");m.className="meta";m.textContent=ago(g("pubDate"));a.appendChild(m);
+   L.appendChild(a)})
+ }catch(e){if(my===tok)msg("පුවත් ලබාගැනීමට නොහැකි වුණා. අන්තර්ජාලය පරීක්ෂා කර ‘අලුත් කරන්න’ ඔබන්න.")}
+}
+$("refresh").onclick=load;
+tabs();load();
+</script>
+</body>
+</html>
