@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>World News</title>
+<style>
+:root{--bg:#f6f4f1;--card:#fff;--text:#1d1b1a;--muted:#6b6560;--accent:#b3261e;--line:#e4dfd9;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#151413;--card:#201f1d;--text:#f0ece8;--muted:#a39d96;--accent:#ff8a80;--line:#34312e;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans Sinhala",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+header{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);z-index:5}
+.top{display:flex;align-items:center;gap:8px;padding:10px 14px;max-width:760px;margin:0 auto}
+h1{font-size:1.1rem;margin:0;flex:1}
+h1 span{color:var(--accent)}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:6px 12px;font:inherit;font-size:.85rem}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:0 14px 10px;max-width:760px;margin:0 auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:6px 14px;font:inherit;font-size:.9rem}
+.tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
+main{max-width:760px;margin:0 auto;padding:14px}
+.note{font-size:.78rem;color:var(--muted);margin:0 0 10px}
+.card{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;color:inherit;text-decoration:none}
+.card h2{font-size:1rem;margin:0 0 6px}
+.card p{margin:0 0 8px;color:var(--muted);font-size:.9rem}
+.meta{font-size:.78rem;color:var(--muted)}
+.msg{text-align:center;color:var(--muted);padding:40px 10px}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>📰 <span id="ttl"></span></h1><button class="btn" id="lang"></button><button class="btn" id="refresh"></button></div>
+  <div class="tabs" id="tabs"></div>
+</header>
+<main><p class="note" id="note"></p><div id="list"></div></main>
+<script>
+const G=(q,l,c)=>"https://news.google.com/rss/search?hl="+l+"&gl="+c+"&ceid="+c+":"+l+"&q="+encodeURIComponent(q);
+const GT=c=>"https://news.google.com/rss?hl=en&gl="+c+"&ceid="+c+":en";
+const BBCSI="https://feeds.bbci.co.uk/sinhala/rss.xml", ADASI="https://sinhala.adaderana.lk/rss.xml";
+/* [flag, Sinhala name, English name, English feeds, Sinhala feeds (optional)] */
+const C=[
+ ["🌍","ලෝකය","International",["https://feeds.bbci.co.uk/news/world/rss.xml","https://www.aljazeera.com/xml/rss/all.xml","https://rss.dw.com/rdf/rss-en-all"],[BBCSI,G("ලෝක පුවත් when:2d","si","LK")]],
+ ["🇱🇰","ශ්‍රී ලංකාව","Sri Lanka",["https://www.adaderana.lk/rss.php","https://www.newswire.lk/feed/","https://economynext.com/feed/",GT("LK")],[ADASI,BBCSI,G("ශ්‍රී ලංකා පුවත් when:2d","si","LK")]],
+ ["🇮🇳","ඉන්දියාව","India",["https://www.thehindu.com/news/national/feeder/default.rss","https://feeds.feedburner.com/ndtvnews-top-stories","https://timesofindia.indiatimes.com/rssfeedstopstories.cms",GT("IN")]],
+ ["🇵🇰","පාකිස්තානය","Pakistan",["https://www.dawn.com/feeds/home","https://tribune.com.pk/feed/home",GT("PK")]],
+ ["🇧🇩","බංග්ලාදේශය","Bangladesh",["https://www.thedailystar.net/frontpage/rss.xml","https://www.dhakatribune.com/feed",GT("BD")]],
+ ["🇬🇧","එක්සත් රාජධානිය","United Kingdom",["https://feeds.bbci.co.uk/news/uk/rss.xml","https://www.theguardian.com/uk/rss",GT("GB")]],
+ ["🇺🇸","ඇමෙරිකාව","USA",["https://feeds.npr.org/1001/rss.xml","https://www.cbsnews.com/latest/rss/main",GT("US")]],
+ ["🇨🇦","කැනඩාව","Canada",["https://www.cbc.ca/webfeed/rss/rss-topstories",GT("CA")]],
+ ["🇦🇺","ඕස්ට්‍රේලියාව","Australia",["https://www.abc.net.au/news/feed/51120/rss.xml","https://www.theguardian.com/australia-news/rss",GT("AU")]],
+ ["🇯🇵","ජපානය","Japan",["https://www.japantimes.co.jp/feed/",GT("JP")]],
+ ["🇨🇳","චීනය","China",["https://www.chinadaily.com.cn/rss/china_rss.xml",GT("CN")]],
+ ["🇷🇺","රුසියාව","Russia",["https://tass.com/rss/v2.xml"]],
+ ["🇸🇬","සිංගප්පූරුව","Singapore",["https://www.straitstimes.com/news/singapore/rss.xml",GT("SG")]],
+ ["🇸🇦","අරාබි ලෝකය","Middle East",["https://www.arabnews.com/rss.xml","https://www.aljazeera.com/xml/rss/all.xml"]],
+ ["🇩🇪","ජර්මනිය","Germany",["https://rss.dw.com/rdf/rss-en-all",GT("DE")]],
+ ["🇫🇷","ප්‍රංශය","France",["https://www.france24.com/en/rss",GT("FR")]]
+];
+const T={
+ si:{ttl:"ලෝක පුවත්",ref:"↻ අලුත් කරන්න",lang:"English",load:"පුවත් ලබාගනිමින්...",fail:"පුවත් ලබාගැනීමට නොහැකි වුණා. අන්තර්ජාලය පරීක්ෂා කර ‘අලුත් කරන්න’ ඔබන්න.",mt:"සටහන: මෙම රටේ පුවත් සිංහලට යන්ත්‍ර පරිවර්තනය කර ඇත.",m:"මිනිත්තු ",h:"පැය ",d:"දින ",ago:" කට පෙර"},
+ en:{ttl:"World News",ref:"↻ Refresh",lang:"සිංහල",load:"Loading news...",fail:"Couldn’t load news. Check your internet and press Refresh.",mt:"",m:"",h:"",d:"",ago:""}
+};
+let lang="si",cur=0,tok=0;const cache={};
+try{lang=localStorage.getItem("nl")==="en"?"en":"si"}catch(e){}
+const $=id=>document.getElementById(id);
+const t=()=>T[lang];
+function ui(){
+ $("ttl").textContent=t().ttl;$("refresh").textContent=t().ref;$("lang").textContent=t().lang;
+ const b=$("tabs");b.textContent="";
+ C.forEach((c,i)=>{const x=document.createElement("button");x.className="tab"+(i===cur?" on":"");x.textContent=c[0]+" "+(lang==="si"?c[1]:c[2]);x.onclick=()=>{cur=i;ui();load()};b.appendChild(x)})}
+function msg(s){const d=document.createElement("div");d.className="msg";d.textContent=s;$("list").textContent="";$("list").appendChild(d)}
+function clean(h){const d=new DOMParser().parseFromString(h||"","text/html");return (d.body.textContent||"").replace(/\s+/g," ").trim()}
+function ago(s){const x=Date.parse(s);if(!x)return "";const m=Math.max(1,Math.round((Date.now()-x)/60000));
+ const q=t();let v;if(m<60)v=lang==="si"?q.m+m:m+" min";else{const h=Math.round(m/60);v=h<24?(lang==="si"?q.h+h:h+" h"):(lang==="si"?q.d+Math.round(h/24):Math.round(h/24)+" d")}
+ return lang==="si"?v+q.ago:v+" ago"}
+async function one(u){
+ const r=await fetch(u);const x=new DOMParser().parseFromString(await r.text(),"text/xml");
+ return [...x.querySelectorAll("item,entry")].slice(0,15).map(it=>{
+  const g=n=>{const e=it.querySelector(n);return e?e.textContent:""};
+  const le=it.querySelector("link");let link=le?(le.getAttribute("href")||le.textContent).trim():"";
+  const p=g("pubDate")||g("published")||g("updated");
+  let src=g("source");if(!src){try{src=new URL(u).hostname.replace(/^(www|feeds|rss|sinhala)\./,"")}catch(e){}}
+  return {title:clean(g("title")),desc:clean(g("description")||g("summary")),link:link,date:Date.parse(p)||0,pub:p,src:src}})
+}
+async function tr(arr){
+ try{
+  const r=await fetch("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=si&dt=t",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"q="+encodeURIComponent(arr.join("\n"))});
+  const j=await r.json();const out=j[0].map(s=>s[0]).join("").split("\n");
+  return out.length===arr.length?out:arr
+ }catch(e){return arr}
+}
+async function get(){
+ const c=C[cur],native=lang==="si"&&c[4];
+ const feeds=native?c[4]:c[3];
+ const res=await Promise.allSettled(feeds.map(one));
+ let items=[];res.forEach(r=>{if(r.status==="fulfilled")items=items.concat(r.value)});
+ const seen=new Set();
+ items=items.filter(i=>{const k=i.title.slice(0,50);if(!i.title||seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>b.date-a.date).slice(0,25);
+ let mt=false;
+ if(lang==="si"&&!native&&items.length){
+  const [a,b]=await Promise.all([tr(items.map(i=>i.title)),tr(items.map(i=>i.desc.slice(0,140)))]);
+  items.forEach((i,k)=>{i.title=a[k]||i.title;i.desc=b[k]||i.desc});mt=true}
+ return {items,mt}
+}
+async function load(force){
+ const my=++tok,key=cur+lang;
+ $("note").textContent="";
+ if(!force&&cache[key]){show(cache[key]);return}
+ msg(t().load);
+ const d=await get();if(my!==tok)return;
+ if(!d.items.length){msg(t().fail);return}
+ cache[key]=d;show(d)
+}
+function show(d){
+ $("note").textContent=d.mt?t().mt:"";
+ const L=$("list");L.textContent="";
+ d.items.forEach(i=>{
+  const a=document.createElement("a");a.className="card";
+  if(i.link.indexOf("https://")===0||i.link.indexOf("http://")===0){a.href=i.link;a.target="_blank";a.rel="noopener"}
+  const h=document.createElement("h2");h.textContent=i.title;a.appendChild(h);
+  if(i.desc&&i.desc.slice(0,20)!==i.title.slice(0,20)){const p=document.createElement("p");p.textContent=i.desc.slice(0,150);a.appendChild(p)}
+  const m=document.createElement("div");m.className="meta";m.textContent=[i.src,ago(i.pub)].filter(Boolean).join(" · ");a.appendChild(m);
+  L.appendChild(a)})
+}
+$("refresh").onclick=()=>load(true);
+$("lang").onclick=()=>{lang=lang==="si"?"en":"si";try{localStorage.setItem("nl",lang)}catch(e){}ui();load()};
+ui();load();
+</script>
+</body>
+</html>
